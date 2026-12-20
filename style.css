@@ -215,6 +215,18 @@ a { color: inherit; }
 .foot-write { text-decoration: none; opacity: .45; margin-left: 6px; }
 .foot-write:hover { opacity: 1; }
 
+/* ---------- landing: code entry ---------- */
+.landing { display: grid; justify-items: center; gap: 10px; padding-top: 2vh; transition: opacity .45s ease, transform .45s ease; }
+.landing.unlocked { opacity: 0; transform: translateY(-10px); }
+.landing-env .env { --w: min(300px, 76vw); margin-bottom: 22px; }
+.landing .read-sub { margin: 0 0 18px; }
+.digits { display: flex; gap: 12px; }
+.digit { width: 58px; height: 68px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); text-align: center; font: 600 1.8rem var(--ui); color: var(--ink-ui); box-shadow: 0 6px 16px -10px rgba(60, 40, 20, .35); caret-color: var(--wax); }
+.digit:focus { outline: none; border-color: var(--ink-ui); box-shadow: 0 0 0 3px rgba(38, 42, 59, .12); }
+.digits.shake { animation: shake .4s ease; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+.code-msg { min-height: 1.4em; color: var(--muted); margin: 14px 0 0; }
+
 /* ---------- toast, footer ---------- */
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 30px); opacity: 0; background: var(--ink-ui); color: var(--bg); padding: 11px 18px; border-radius: 999px; font-size: .93rem; transition: all .25s ease; pointer-events: none; z-index: 20; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }

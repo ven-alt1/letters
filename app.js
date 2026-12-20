@@ -1,5 +1,5 @@
 /* Letters for Zenter.
-   Letters are encrypted in the browser with a secret word (AES-GCM) and kept in the GitHub repo as unreadable boxes.
+   Letters are encrypted in the browser with a 4-digit code (AES-GCM) and kept in the GitHub repo as unreadable boxes.
    Zenter's mailbox decrypts them on her device. */
 (() => {
   'use strict';
@@ -69,10 +69,11 @@
     return JSON.parse(new TextDecoder().decode(raw));
   }
 
-  // ---------- encryption (AES-GCM, key from the secret word via PBKDF2) ----------
-  async function deriveKey(secret, salt) {
+  // ---------- encryption (AES-GCM, key from the code via PBKDF2) ----------
+  const ITER = 600000;
+  async function deriveKey(secret, salt, iterations = ITER) {
     const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
   }
   async function lock(key, obj) {
     const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -84,14 +85,14 @@
     const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64url(box.iv) }, key, unb64url(box.ct));
     return JSON.parse(new TextDecoder().decode(await inflate(new Uint8Array(pt))));
   }
-  const KEY_STORE = 'zenter-key', TOKEN_STORE = 'zenter-token', READ_STORE = 'zenter-read';
-  async function storedKey() {
-    const raw = localStorage.getItem(KEY_STORE); if (!raw) return null;
+  const KEY_STORE = 'zenter-key', SESSION_KEY = 'zenter-open', TOKEN_STORE = 'zenter-token', READ_STORE = 'zenter-read';
+  async function storedKey(store = localStorage) {
+    const raw = store.getItem(store === localStorage ? KEY_STORE : SESSION_KEY); if (!raw) return null;
     try { return await crypto.subtle.importKey('raw', unb64url(raw), 'AES-GCM', true, ['encrypt', 'decrypt']); } catch (_) { return null; }
   }
-  async function keepKey(key) { localStorage.setItem(KEY_STORE, b64url(new Uint8Array(await crypto.subtle.exportKey('raw', key)))); }
+  async function keepKey(key, store = localStorage) { store.setItem(store === localStorage ? KEY_STORE : SESSION_KEY, b64url(new Uint8Array(await crypto.subtle.exportKey('raw', key)))); }
   async function keyFromSecret(secret, vault) {
-    const key = await deriveKey(secret, unb64url(vault.salt));
+    const key = await deriveKey(secret, unb64url(vault.salt), vault.it || 310000);
     try { if ((await unlock(key, vault.check)) !== 'zenter') throw 0; } catch (_) { return null; }
     return key;
   }
@@ -277,7 +278,7 @@
   $('#connectBtn').addEventListener('click', async () => {
     const secret = $('#secretIn').value, token = $('#tokenIn').value.trim(), err = $('#setupErr'), btn = $('#connectBtn');
     err.hidden = true;
-    if (secret.length < 4) { err.hidden = false; err.textContent = 'Pick a secret word of at least 4 characters.'; return; }
+    if (!/^\d{4}$/.test(secret)) { err.hidden = false; err.textContent = 'The code needs to be exactly 4 digits.'; return; }
     if (!token) { err.hidden = false; err.textContent = 'Paste your GitHub token.'; return; }
     btn.disabled = true; btn.textContent = 'Connecting…';
     try {
@@ -287,11 +288,11 @@
       let key;
       if (vault) {
         key = await keyFromSecret(secret, vault);
-        if (!key) throw new Error('That’s not the secret word this mailbox was set up with.');
+        if (!key) throw new Error('That’s not the code this mailbox was set up with.');
       } else {
         const salt = crypto.getRandomValues(new Uint8Array(16));
         key = await deriveKey(secret, salt);
-        await ghPut(token, `${DIR}/vault.json`, { v: 1, salt: b64url(salt), check: await lock(key, 'zenter') }, 'Set up the mailbox');
+        await ghPut(token, `${DIR}/vault.json`, { v: 2, salt: b64url(salt), it: ITER, check: await lock(key, 'zenter') }, 'Set up the mailbox');
       }
       await keepKey(key); localStorage.setItem(TOKEN_STORE, token);
       $('#secretIn').value = ''; $('#tokenIn').value = '';
@@ -300,7 +301,7 @@
     btn.disabled = false; btn.textContent = 'Connect';
   });
   $('#resetSetup').addEventListener('click', () => {
-    if (!confirm('Disconnect this device from the mailbox? You can connect again with the same secret word and a token.')) return;
+    if (!confirm('Disconnect this device from the mailbox? You can connect again with the same code and a token.')) return;
     localStorage.removeItem(TOKEN_STORE); localStorage.removeItem(KEY_STORE); showSendPanel();
   });
   $('#postBtn').addEventListener('click', async () => {
@@ -390,7 +391,7 @@
   }
   async function showMailboxLetter(id) {
     const wrap = $('#readWrap'); wrap.replaceChildren(el('p', { class: 'read-sub' }, 'Fetching your letter…'));
-    const key = await storedKey();
+    const key = await storedKey(sessionStorage);
     if (!key) { sessionStorage.setItem('zenter-after', id); location.hash = '#/'; return; }
     try {
       if (!/^[\w-]{1,60}$/.test(id)) throw 0;
@@ -407,8 +408,8 @@
     try { vault = await getJSON(`${DIR}/vault.json`); }
     catch (_) { wrap.replaceChildren(el('h1', { class: 'mail-title' }, 'Letters for Zenter'), el('p', { class: 'read-sub' }, "Couldn't reach the mailbox. Check your connection and refresh.")); return; }
     if (!vault) { wrap.replaceChildren(el('h1', { class: 'mail-title' }, 'Letters for Zenter'), el('p', { class: 'read-sub' }, 'No letters yet. Something is on its way ♥')); return; }
-    let key = await storedKey();
-    if (key && !(await keyFromVaultKey(key, vault))) { localStorage.removeItem(KEY_STORE); key = null; }
+    let key = await storedKey(sessionStorage);
+    if (key && !(await keyFromVaultKey(key, vault))) { sessionStorage.removeItem(SESSION_KEY); key = null; }
     if (!key) return showUnlock(wrap, vault);
     const index = (await getJSON(`${DIR}/index.json`)) || { letters: [] };
     const read = readSet(), items = [];
@@ -433,22 +434,39 @@
   }
   async function keyFromVaultKey(key, vault) { try { return (await unlock(key, vault.check)) === 'zenter'; } catch (_) { return false; } }
   function showUnlock(wrap, vault) {
-    const input = el('input', { type: 'password', class: 'date', placeholder: 'The secret word', autocomplete: 'current-password', 'aria-label': 'Secret word' });
-    const msg = el('p', { class: 'warn', hidden: '' });
-    const btn = el('button', { class: 'btn btn-ink wide', type: 'submit' }, 'Open my mailbox');
-    const form = el('form', { class: 'unlock' },
-      el('div', { class: 'unlock-env' }, envelope({ env: 'kraft', seal: 'red', emblem: 'heart' }, { to: 'for Zenter' })),
+    const boxes = [0, 1, 2, 3].map((i) => el('input', { class: 'digit', type: 'password', inputmode: 'numeric', pattern: '[0-9]*', maxlength: '1', autocomplete: 'off', 'aria-label': `Digit ${i + 1}` }));
+    const msg = el('p', { class: 'code-msg', role: 'status' }, '');
+    const row = el('div', { class: 'digits' }, ...boxes);
+    const page = el('div', { class: 'landing' },
+      el('div', { class: 'landing-env' }, envelope({ env: 'kraft', seal: 'red', emblem: 'heart' }, { to: 'for Zenter' })),
       el('h1', { class: 'mail-title' }, 'Letters for Zenter'),
-      el('p', { class: 'read-sub' }, 'Type the secret word to open your mailbox. You only need to do this once on this device.'),
-      input, btn, msg);
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault(); msg.hidden = true; btn.disabled = true; btn.textContent = 'Opening…';
-      const key = await keyFromSecret(input.value, vault);
-      if (!key) { msg.hidden = false; msg.textContent = "That's not quite it. Try again?"; btn.disabled = false; btn.textContent = 'Open my mailbox'; return; }
-      await keepKey(key); showMailbox();
+      el('p', { class: 'read-sub' }, 'Enter your code to open them'),
+      row, msg);
+    let busy = false;
+    const code = () => boxes.map((b) => b.value).join('');
+    const reset = (text) => { msg.textContent = text; row.classList.remove('shake'); void row.offsetWidth; row.classList.add('shake'); boxes.forEach((b) => (b.value = '')); boxes[0].focus(); };
+    const tryCode = async () => {
+      if (busy || !/^\d{4}$/.test(code())) return;
+      busy = true; msg.textContent = 'Opening…'; boxes.forEach((b) => (b.disabled = true));
+      const key = await keyFromSecret(code(), vault);
+      boxes.forEach((b) => (b.disabled = false)); busy = false;
+      if (!key) return reset("That's not it. Try again?");
+      await keepKey(key, sessionStorage); page.classList.add('unlocked');
+      setTimeout(showMailbox, 450);
+    };
+    boxes.forEach((b, i) => {
+      b.addEventListener('input', () => {
+        const d = b.value.replace(/\D/g, '');
+        if (d.length > 1) { d.slice(0, 4 - i).split('').forEach((c, k) => (boxes[i + k].value = c)); }   // pasted code
+        else b.value = d;
+        const next = boxes.find((x) => !x.value); (next || boxes[3]).focus();
+        tryCode();
+      });
+      b.addEventListener('keydown', (e) => { if (e.key === 'Backspace' && !b.value && i > 0) { boxes[i - 1].value = ''; boxes[i - 1].focus(); } });
     });
-    wrap.replaceChildren(form); input.focus();
+    wrap.replaceChildren(page); boxes[0].focus();
   }
+
 
   // ---------- routing ----------
   function route() {

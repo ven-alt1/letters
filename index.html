@@ -77,9 +77,9 @@
         <div class="panel" data-panel="4" hidden>
           <div id="setupBox" hidden>
             <h2>Set up her mailbox</h2>
-            <p class="hint">One time only. Letters are encrypted with a secret word before they leave this page, so on GitHub they're unreadable without it.</p>
-            <label class="field"><span>Secret word</span><input id="secretIn" type="password" autocomplete="new-password" placeholder="Something only you two know"></label>
-            <p class="hint small">Tell her this word in person. She types it once on her phone.</p>
+            <p class="hint">One time on this device. Letters are encrypted with her code before they leave this page, so on GitHub they're unreadable without it.</p>
+            <label class="field"><span>Her 4-digit code</span><input id="secretIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••"></label>
+            <p class="hint small">The same code she types to open her letters.</p>
             <label class="field"><span>GitHub token</span><input id="tokenIn" type="password" autocomplete="off" placeholder="github_pat_…"></label>
             <p class="hint small">Create one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a>: Repository access → only <b>letters</b>; Permissions → Contents → <b>Read and write</b>. It stays on this device only.</p>
             <button class="btn btn-ink wide" id="connectBtn" type="button">Connect</button>
@@ -87,7 +87,7 @@
           </div>
           <div id="sendBox" hidden>
             <h2>Ready to send</h2>
-            <p class="hint">It's encrypted with your secret word, then put in her mailbox.</p>
+            <p class="hint">It's locked with her code, then put in her mailbox.</p>
             <button class="btn btn-ink wide" id="postBtn" type="button">Put it in her mailbox</button>
             <p class="warn" id="postErr" hidden></p>
             <button class="linklike" id="resetSetup" type="button">Mailbox settings</button>
