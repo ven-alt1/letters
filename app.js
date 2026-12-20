@@ -122,7 +122,6 @@
     p.append(el('p', { class: 'salut' }, s.to ? `Dear ${s.to},` : 'Hello,'));
     p.append(el('div', { class: 'body' }, s.body));
     if (s.photos.length) p.append(photosBlock(s.photos));
-    p.append(el('p', { class: 'sign' }, 'Yours'));
     return p;
   }
 
