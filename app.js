@@ -1,5 +1,6 @@
-/* Letters for Zenter: write a letter, seal it, send it as a link.
-   The whole letter (text, style, photos) is compressed into the URL hash, so it is never sent to or stored on a server. */
+/* Letters for Zenter.
+   Letters are encrypted in the browser with a secret word (AES-GCM) and kept in the GitHub repo as unreadable boxes.
+   Zenter's mailbox decrypts them on her device. */
 (() => {
   'use strict';
 
@@ -33,7 +34,7 @@
   const SEALS = { red: '#a3262a', gold: '#b8892f', plum: '#6b2d5c', forest: '#2f5d46', navy: '#22325a', black: '#26262b' };
   const EMBLEMS = ['heart', 'star', 'flower', 'moon', 'leaf'];
   const TO = 'Zenter';
-  const MAX_PHOTOS = 3, PHOTO_PX = 440, LONG_LINK = 12000;
+  const MAX_PHOTOS = 3, PHOTO_PX = 900;
 
   // ---------- state ----------
   const blank = () => ({ to: TO, from: '', body: '', font: 'caveat', paper: 'ruled', ink: 'navy', env: 'kraft', seal: 'red', emblem: 'heart', openAt: '', photos: [] });
@@ -56,27 +57,75 @@
   const svgUse = (id) => { const ns = 'http://www.w3.org/2000/svg'; const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); const u = document.createElementNS(ns, 'use'); u.setAttribute('href', '#' + id); s.append(u); return s; };
   const toast = (msg) => { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), 2200); };
 
-  // ---------- link encoding: JSON -> deflate -> base64url ----------
+  // ---------- encoding helpers ----------
   const b64url = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const unb64url = (str) => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
-  async function pack(obj) {
-    const raw = new TextEncoder().encode(JSON.stringify(obj));
-    if (!('CompressionStream' in window)) return 'u' + b64url(raw);
-    const z = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();
-    return 'z' + b64url(new Uint8Array(z));
-  }
+  const deflate = async (bytes) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const inflate = async (bytes) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+  // old-style self-contained links (#/l/...) still open
   async function unpack(str) {
     const kind = str[0], bytes = unb64url(str.slice(1));
-    const raw = kind === 'z' ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer() : bytes;
+    const raw = kind === 'z' ? await inflate(bytes) : bytes;
     return JSON.parse(new TextDecoder().decode(raw));
   }
-  // short keys keep links shorter
-  const toWire = (s) => ({ v: 1, t: s.to, f: s.from, b: s.body, fo: s.font, p: s.paper, i: s.ink, e: s.env, s: s.seal, m: s.emblem, o: s.openAt ? new Date(s.openAt).getTime() : 0, ph: s.photos });
+
+  // ---------- encryption (AES-GCM, key from the secret word via PBKDF2) ----------
+  async function deriveKey(secret, salt) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 310000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+  }
+  async function lock(key, obj) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const data = await deflate(new TextEncoder().encode(JSON.stringify(obj)));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, data));
+    return { iv: b64url(iv), ct: b64url(ct) };
+  }
+  async function unlock(key, box) {
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64url(box.iv) }, key, unb64url(box.ct));
+    return JSON.parse(new TextDecoder().decode(await inflate(new Uint8Array(pt))));
+  }
+  const KEY_STORE = 'zenter-key', TOKEN_STORE = 'zenter-token', READ_STORE = 'zenter-read';
+  async function storedKey() {
+    const raw = localStorage.getItem(KEY_STORE); if (!raw) return null;
+    try { return await crypto.subtle.importKey('raw', unb64url(raw), 'AES-GCM', true, ['encrypt', 'decrypt']); } catch (_) { return null; }
+  }
+  async function keepKey(key) { localStorage.setItem(KEY_STORE, b64url(new Uint8Array(await crypto.subtle.exportKey('raw', key)))); }
+  async function keyFromSecret(secret, vault) {
+    const key = await deriveKey(secret, unb64url(vault.salt));
+    try { if ((await unlock(key, vault.check)) !== 'zenter') throw 0; } catch (_) { return null; }
+    return key;
+  }
+
+  // ---------- the mailbox lives in the GitHub repo (only encrypted boxes) ----------
+  const REPO = { owner: 'ven-alt1', name: 'letters', branch: 'main' }, DIR = 'letters';
+  const API = `https://api.github.com/repos/${REPO.owner}/${REPO.name}/contents/`;
+  async function getJSON(path) {
+    try {   // API is always fresh (Pages can lag a few minutes)
+      const r = await fetch(`${API}${path}?ref=${REPO.branch}&t=${Date.now()}`, { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+      if (r.ok) return await r.json();
+      if (r.status === 404) return null;
+    } catch (_) {}
+    const r = await fetch(`${path}?t=${Date.now()}`, { cache: 'no-store' });
+    if (r.ok) return r.json();
+    if (r.status === 404) return null;
+    throw new Error('mailbox unreachable');
+  }
+  async function ghPut(token, path, obj, message) {
+    const h = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    let sha;
+    const g = await fetch(`${API}${path}?ref=${REPO.branch}&t=${Date.now()}`, { headers: h, cache: 'no-store' });
+    if (g.ok) sha = (await g.json()).sha; else if (g.status !== 404) throw new Error(`GitHub said ${g.status}`);
+    const r = await fetch(API + path, { method: 'PUT', headers: h, body: JSON.stringify({ message, branch: REPO.branch, content: btoa(JSON.stringify(obj)), ...(sha ? { sha } : {}) }) });
+    if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'The GitHub token was refused. Check it has Contents: Read and write on the letters repo.' : `GitHub said ${r.status}`);
+  }
+
+  // short keys keep stored letters small
+  const toWire = (s) => ({ v: 1, t: s.to, b: s.body, fo: s.font, p: s.paper, i: s.ink, e: s.env, s: s.seal, m: s.emblem, o: s.openAt ? new Date(s.openAt).getTime() : 0, ph: s.photos });
   const fromWire = (w) => {
     const pick = (v, set, d) => (Object.prototype.hasOwnProperty.call(set, v) ? v : d);
     const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
     return {
-      to: str(w.t, 60), from: str(w.f, 60), body: str(w.b, 4000),
+      to: str(w.t, 60) || TO, body: str(w.b, 4000),
       font: pick(w.fo, FONTS, 'caveat'), paper: pick(w.p, PAPERS, 'ruled'), ink: pick(w.i, INKS, 'navy'),
       env: pick(w.e, ENVS, 'kraft'), seal: pick(w.s, SEALS, 'red'), emblem: EMBLEMS.includes(w.m) ? w.m : 'heart',
       openAt: Number.isFinite(w.o) ? w.o : 0,
@@ -84,6 +133,9 @@
     };
   };
   const baseUrl = () => location.href.split('#')[0];
+  const fmtDate = (t) => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  const readSet = () => { try { return new Set(JSON.parse(localStorage.getItem(READ_STORE) || '[]')); } catch (_) { return new Set(); } };
+  const markRead = (id) => { const s = readSet(); s.add(id); localStorage.setItem(READ_STORE, JSON.stringify([...s])); };
 
   // ---------- shared renderers ----------
   function styleSheetFor(s) {
@@ -154,7 +206,6 @@
   function markOn() {
     [['#fonts', 'font'], ['#papers', 'paper'], ['#inks', 'ink'], ['#envs', 'env'], ['#seals', 'seal'], ['#emblems', 'emblem']]
       .forEach(([sel, key]) => $$(sel + ' button').forEach((b) => b.classList.toggle('on', b.dataset.v === S[key])));
-    const ib = $('#emblems [data-v="initial"]'); if (ib) ib.textContent = (S.from.trim().charAt(0) || 'A').toUpperCase();
   }
   function set(key, val) { S[key] = val; markOn(); syncPaper(); if (step === 3) showEnvelopeStage(); save(); }
 
@@ -177,8 +228,8 @@
     const k = Math.min(1, PHOTO_PX / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    let url = c.toDataURL('image/webp', .5);
-    if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', .6);
+    let url = c.toDataURL('image/webp', .72);
+    if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', .75);
     return url;
   }
   $('#photoInput').addEventListener('change', async (e) => {
@@ -198,7 +249,7 @@
   }
   async function goStep(n) {
     if (n > 1 && !S.body.trim()) { toast('Write something first ✍️'); bodyEl.focus(); n = 1; }
-    step = n; $('.studio').dataset.step = n;
+    step = n; $('.studio').dataset.step = n; $('.nav-btns').hidden = false;
     $$('.steps button').forEach((b) => { const k = +b.dataset.step; b.classList.toggle('on', k === n); b.classList.toggle('done', k < n); });
     $$('.panel').forEach((p) => (p.hidden = +p.dataset.panel !== n));
     const envMode = n >= 3;
@@ -208,7 +259,7 @@
     $('#backBtn').style.visibility = n === 1 ? 'hidden' : 'visible';
     $('#nextBtn').hidden = n === 4;
     $('#nextBtn').textContent = n === 3 ? 'Seal it' : 'Next';
-    if (n === 4) await makeLink();
+    if (n === 4) await showSendPanel();
     if (n === 1) autosize();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -216,32 +267,75 @@
   $('#nextBtn').addEventListener('click', () => goStep(Math.min(4, step + 1)));
   $('#backBtn').addEventListener('click', () => goStep(Math.max(1, step - 1)));
 
+  // ---------- step 4: mailbox setup + posting ----------
   let lastLink = '';
-  async function makeLink() {
-    const data = await pack(toWire(S));
-    lastLink = `${baseUrl()}#/l/${data}`;
-    $('#linkOut').value = lastLink;
-    const who = S.from.trim() || 'Someone';
-    const text = `Zenter, you've got a letter ✉️`;
-    $('#waBtn').href = 'https://wa.me/?text=' + encodeURIComponent(`${text} ${lastLink}`);
-    $('#mailBtn').href = `mailto:?subject=${encodeURIComponent('A letter for you ✉️')}&body=${encodeURIComponent(`${text}\n\n${lastLink}`)}`;
-    $('#previewBtn').href = lastLink;
-    $('#shareBtn').hidden = !navigator.share;
-    const w = $('#linkWarn');
-    if (lastLink.length > LONG_LINK) { w.hidden = false; w.textContent = `This link is long (${(lastLink.length / 1000).toFixed(0)}k characters) because of the photos. It works in browsers and WhatsApp, but some apps and email clients cut long links. Use fewer photos if it doesn't open.`; }
-    else w.hidden = true;
+  async function showSendPanel() {
+    const ready = !!localStorage.getItem(TOKEN_STORE) && !!(await storedKey());
+    $('#setupBox').hidden = ready; $('#sendBox').hidden = !ready; $('#sentBox').hidden = true;
+    $('#postErr').hidden = true; $('#setupErr').hidden = true; $('#postBtn').disabled = false;
   }
+  $('#connectBtn').addEventListener('click', async () => {
+    const secret = $('#secretIn').value, token = $('#tokenIn').value.trim(), err = $('#setupErr'), btn = $('#connectBtn');
+    err.hidden = true;
+    if (secret.length < 4) { err.hidden = false; err.textContent = 'Pick a secret word of at least 4 characters.'; return; }
+    if (!token) { err.hidden = false; err.textContent = 'Paste your GitHub token.'; return; }
+    btn.disabled = true; btn.textContent = 'Connecting…';
+    try {
+      const r = await fetch(`https://api.github.com/repos/${REPO.owner}/${REPO.name}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' } });
+      if (!r.ok) throw new Error('That token can’t see the letters repo. Make sure you picked the “letters” repository when creating it.');
+      const vault = await getJSON(`${DIR}/vault.json`);
+      let key;
+      if (vault) {
+        key = await keyFromSecret(secret, vault);
+        if (!key) throw new Error('That’s not the secret word this mailbox was set up with.');
+      } else {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        key = await deriveKey(secret, salt);
+        await ghPut(token, `${DIR}/vault.json`, { v: 1, salt: b64url(salt), check: await lock(key, 'zenter') }, 'Set up the mailbox');
+      }
+      await keepKey(key); localStorage.setItem(TOKEN_STORE, token);
+      $('#secretIn').value = ''; $('#tokenIn').value = '';
+      toast('Mailbox connected'); await showSendPanel();
+    } catch (e) { err.hidden = false; err.textContent = e.message || 'Something went wrong. Try again.'; }
+    btn.disabled = false; btn.textContent = 'Connect';
+  });
+  $('#resetSetup').addEventListener('click', () => {
+    if (!confirm('Disconnect this device from the mailbox? You can connect again with the same secret word and a token.')) return;
+    localStorage.removeItem(TOKEN_STORE); localStorage.removeItem(KEY_STORE); showSendPanel();
+  });
+  $('#postBtn').addEventListener('click', async () => {
+    const btn = $('#postBtn'), err = $('#postErr'); err.hidden = true;
+    const key = await storedKey(), token = localStorage.getItem(TOKEN_STORE);
+    if (!key || !token) return showSendPanel();
+    btn.disabled = true; btn.textContent = 'Sealing…';
+    try {
+      const now = new Date(), pad = (n) => String(n).padStart(2, '0');
+      const id = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}-${b64url(crypto.getRandomValues(new Uint8Array(3)))}`;
+      const wire = toWire(S);
+      await ghPut(token, `${DIR}/${id}.json`, await lock(key, wire), 'A new letter');
+      btn.textContent = 'Putting it in her mailbox…';
+      const index = (await getJSON(`${DIR}/index.json`)) || { v: 1, letters: [] };
+      index.letters = (index.letters || []).filter((x) => x.id !== id);
+      index.letters.push({ id, box: await lock(key, { date: now.getTime(), openAt: wire.o, env: wire.e, seal: wire.s, emblem: wire.m }) });
+      await ghPut(token, `${DIR}/index.json`, index, 'Update the mailbox');
+      lastLink = `${baseUrl()}#/m/${id}`;
+      $('#linkOut').value = lastLink; $('#previewBtn').href = lastLink;
+      $('#waBtn').href = 'https://wa.me/?text=' + encodeURIComponent(`Zenter, you've got a letter ✉️ ${lastLink}`);
+      $('#shareBtn').hidden = !navigator.share;
+      S = { ...blank(), font: S.font, paper: S.paper, ink: S.ink, env: S.env, seal: S.seal, emblem: S.emblem }; save();
+      $('#sendBox').hidden = true; $('#sentBox').hidden = false;
+      $('.nav-btns').hidden = true;
+    } catch (e) { err.hidden = false; err.textContent = (e.message || 'Could not send.') + ' Your letter is still here, so you can try again.'; }
+    btn.disabled = false; btn.textContent = 'Put it in her mailbox';
+  });
   $('#copyBtn').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(lastLink); toast('Link copied. Paste it anywhere.'); }
+    try { await navigator.clipboard.writeText(lastLink); toast('Link copied'); }
     catch (_) { $('#linkOut').select(); document.execCommand('copy'); toast('Link copied'); }
   });
   $('#shareBtn').addEventListener('click', async () => {
     try { await navigator.share({ title: 'A letter for Zenter', text: `Zenter, you've got a letter ✉️`, url: lastLink }); } catch (_) {}
   });
-  $('#newBtn').addEventListener('click', () => {
-    if (!confirm('Start a new letter? The one you sent stays in its link.')) return;
-    S = { ...blank(), from: S.from }; loadIntoForm(); save(); goStep(1);
-  });
+  $('#newBtn').addEventListener('click', () => { loadIntoForm(); goStep(1); });
 
   function loadIntoForm() {
     bodyEl.value = S.body; $('#openAt').value = S.openAt || '';
@@ -250,31 +344,26 @@
 
   // ---------- reader ----------
   let timer = 0;
-  async function showLetter(data) {
+  const lostPost = (wrap, title, sub) => wrap.append(el('div', { class: 'err' }, el('h1', { class: 'read-title' }, title), el('p', { class: 'read-sub' }, sub),
+    el('a', { class: 'btn btn-ghost', href: '#/' }, 'Back to the mailbox')));
+  function showLetter(L, { id = '', back = false } = {}) {
     const wrap = $('#readWrap'); wrap.replaceChildren(); wrap.classList.remove('opening');
-    let L;
-    try { L = fromWire(await unpack(data)); }
-    catch (_) {
-      wrap.append(el('div', { class: 'err' }, el('h1', { class: 'read-title' }, 'This letter got lost in the post'),
-        el('p', { class: 'read-sub' }, 'The link seems to be incomplete. Some apps cut long links, so it may need to be sent again.'),
-        null));
-      return;
-    }
-    document.title = `A letter for ${L.to || TO}`;
-    const title = el('h1', { class: 'read-title' }, L.to ? `${L.to}, you've got a letter` : "You've got a letter");
-    const env = envelope(L, { to: L.to ? `for ${L.to}` : '', interactive: true });
+    document.title = 'A letter for Zenter';
+    const title = el('h1', { class: 'read-title' }, `${L.to || TO}, you've got a letter`);
+    const env = envelope(L, { to: `for ${L.to || TO}`, interactive: true });
     const note = el('p', { class: 'read-sub' }, 'Tap the seal to open');
     wrap.append(title, env, note);
+    const backBtn = () => (back ? el('a', { class: 'btn btn-ghost', href: '#/' }, '← All letters') : null);
 
-    const locked = L.openAt && L.openAt > Date.now();
-    if (locked) {
+    if (L.openAt && L.openAt > Date.now()) {
       env.classList.add('locked'); env.removeAttribute('role'); env.removeAttribute('tabindex');
       const cd = el('p', { class: 'countdown' });
       note.textContent = 'Sealed until ' + new Date(L.openAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
       wrap.insertBefore(cd, note);
+      if (back) wrap.append(el('div', { class: 'read-actions' }, backBtn()));
       const tick = () => {
         const ms = L.openAt - Date.now();
-        if (ms <= 0) { clearInterval(timer); showLetter(data); return; }
+        if (ms <= 0) { clearInterval(timer); showLetter(L, { id, back }); return; }
         const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
         cd.textContent = `Opens in ${d ? d + 'd ' : ''}${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
       };
@@ -284,16 +373,81 @@
     let opened = false;
     const open = () => {
       if (opened) return; opened = true;
+      if (id) markRead(id);
       env.classList.add('open'); wrap.classList.add('opening'); note.textContent = '';
       setTimeout(() => {
         env.remove(); note.remove(); wrap.classList.remove('opening');
-        const actions = el('div', { class: 'read-actions' },
-          el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => window.print() }, 'Print / save as PDF'));
-        wrap.append(letterView(L), actions);
+        wrap.append(letterView(L), el('div', { class: 'read-actions' }, backBtn(),
+          el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => window.print() }, 'Print / save as PDF')));
       }, 1500);
     };
     env.addEventListener('click', open);
     env.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  }
+  async function showLinkLetter(data) {
+    try { showLetter(fromWire(await unpack(data))); }
+    catch (_) { const w = $('#readWrap'); w.replaceChildren(); lostPost(w, 'This letter got lost in the post', 'The link seems to be incomplete.'); }
+  }
+  async function showMailboxLetter(id) {
+    const wrap = $('#readWrap'); wrap.replaceChildren(el('p', { class: 'read-sub' }, 'Fetching your letter…'));
+    const key = await storedKey();
+    if (!key) { sessionStorage.setItem('zenter-after', id); location.hash = '#/'; return; }
+    try {
+      if (!/^[\w-]{1,60}$/.test(id)) throw 0;
+      const box = await getJSON(`${DIR}/${id}.json`);
+      if (!box) { wrap.replaceChildren(); return lostPost(wrap, 'This letter is still on its way', 'Give it a minute and refresh.'); }
+      showLetter(fromWire(await unlock(key, box)), { id, back: true });
+    } catch (_) { wrap.replaceChildren(); lostPost(wrap, "This letter couldn't be opened", 'Check your connection and try again.'); }
+  }
+
+  // ---------- her mailbox ----------
+  async function showMailbox() {
+    const wrap = $('#mailWrap'); wrap.replaceChildren(el('p', { class: 'read-sub' }, 'Opening your mailbox…'));
+    let vault;
+    try { vault = await getJSON(`${DIR}/vault.json`); }
+    catch (_) { wrap.replaceChildren(el('h1', { class: 'mail-title' }, 'Letters for Zenter'), el('p', { class: 'read-sub' }, "Couldn't reach the mailbox. Check your connection and refresh.")); return; }
+    if (!vault) { wrap.replaceChildren(el('h1', { class: 'mail-title' }, 'Letters for Zenter'), el('p', { class: 'read-sub' }, 'No letters yet. Something is on its way ♥')); return; }
+    let key = await storedKey();
+    if (key && !(await keyFromVaultKey(key, vault))) { localStorage.removeItem(KEY_STORE); key = null; }
+    if (!key) return showUnlock(wrap, vault);
+    const index = (await getJSON(`${DIR}/index.json`)) || { letters: [] };
+    const read = readSet(), items = [];
+    for (const x of index.letters || []) { try { items.push({ id: x.id, ...(await unlock(key, x.box)) }); } catch (_) {} }
+    items.sort((a, b) => b.date - a.date);
+    const after = sessionStorage.getItem('zenter-after'); if (after) { sessionStorage.removeItem('zenter-after'); location.hash = '#/m/' + after; return; }
+    const unread = items.filter((x) => !read.has(x.id)).length;
+    const head = el('div', { class: 'mail-head' }, el('h1', { class: 'mail-title' }, 'Letters for Zenter'),
+      el('p', { class: 'read-sub' }, items.length ? `${items.length} letter${items.length > 1 ? 's' : ''}${unread ? ` · ${unread} unopened` : ''}` : 'No letters yet. Something is on its way ♥'));
+    const grid = el('div', { class: 'mailbox' });
+    for (const x of items) {
+      const s = { env: ENVS[x.env] ? x.env : 'kraft', seal: SEALS[x.seal] ? x.seal : 'red', emblem: EMBLEMS.includes(x.emblem) ? x.emblem : 'heart' };
+      const locked = x.openAt && x.openAt > Date.now();
+      const card = el('a', { class: 'mail-card' + (locked ? ' is-locked' : ''), href: '#/m/' + x.id },
+        envelope(s, { to: 'for Zenter' }),
+        el('span', { class: 'mail-date' }, fmtDate(x.date)),
+        locked ? el('span', { class: 'mail-lock' }, 'opens ' + fmtDate(x.openAt)) : null,
+        !read.has(x.id) ? el('span', { class: 'mail-new' }, 'new') : null);
+      grid.append(card);
+    }
+    wrap.replaceChildren(head, grid);
+  }
+  async function keyFromVaultKey(key, vault) { try { return (await unlock(key, vault.check)) === 'zenter'; } catch (_) { return false; } }
+  function showUnlock(wrap, vault) {
+    const input = el('input', { type: 'password', class: 'date', placeholder: 'The secret word', autocomplete: 'current-password', 'aria-label': 'Secret word' });
+    const msg = el('p', { class: 'warn', hidden: '' });
+    const btn = el('button', { class: 'btn btn-ink wide', type: 'submit' }, 'Open my mailbox');
+    const form = el('form', { class: 'unlock' },
+      el('div', { class: 'unlock-env' }, envelope({ env: 'kraft', seal: 'red', emblem: 'heart' }, { to: 'for Zenter' })),
+      el('h1', { class: 'mail-title' }, 'Letters for Zenter'),
+      el('p', { class: 'read-sub' }, 'Type the secret word to open your mailbox. You only need to do this once on this device.'),
+      input, btn, msg);
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault(); msg.hidden = true; btn.disabled = true; btn.textContent = 'Opening…';
+      const key = await keyFromSecret(input.value, vault);
+      if (!key) { msg.hidden = false; msg.textContent = "That's not quite it. Try again?"; btn.disabled = false; btn.textContent = 'Open my mailbox'; return; }
+      await keepKey(key); showMailbox();
+    });
+    wrap.replaceChildren(form); input.focus();
   }
 
   // ---------- routing ----------
@@ -301,11 +455,10 @@
     clearInterval(timer);
     const h = location.hash;
     const show = (id) => $$('.view').forEach((v) => (v.hidden = v.id !== id));
-    $('#barWrite').hidden = h.startsWith('#/write') || h.startsWith('#/l/');
-    document.querySelector('.bar .brand').style.pointerEvents = h.startsWith('#/l/') ? 'none' : '';
-    if (h.startsWith('#/l/')) { show('view-read'); showLetter(h.slice(4)); }
+    if (h.startsWith('#/l/')) { show('view-read'); showLinkLetter(h.slice(4)); }
+    else if (h.startsWith('#/m/')) { show('view-read'); showMailboxLetter(decodeURIComponent(h.slice(4))); }
     else if (h.startsWith('#/write')) { show('view-write'); document.title = 'Write a letter · for Zenter'; loadIntoForm(); goStep(1); }
-    else { show('view-home'); document.title = 'Letters for Zenter'; }
+    else { show('view-home'); document.title = 'Letters for Zenter'; showMailbox(); }
     window.scrollTo(0, 0);
   }
 

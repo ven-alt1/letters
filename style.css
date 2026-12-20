@@ -190,6 +190,31 @@ a { color: inherit; }
 .read-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 10px; animation: rise .8s .4s both; }
 .err { max-width: 420px; }
 
+/* ---------- mailbox ---------- */
+.mail-wrap { padding: 4vh 0 10px; display: grid; justify-items: center; text-align: center; gap: 8px; }
+.mail-title { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -.02em; margin: 0; }
+.mail-head { margin-bottom: 26px; }
+.mailbox { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 40px 26px; justify-items: center; }
+.mail-card { position: relative; display: grid; justify-items: center; gap: 12px; text-decoration: none; color: inherit; }
+.mail-card .env { --w: 200px; transition: transform .25s ease; }
+.mail-card:hover .env, .mail-card:focus-visible .env { transform: translateY(-6px) rotate(-1.5deg); }
+.mail-card.is-locked .env { filter: grayscale(.35) drop-shadow(0 18px 24px rgba(60, 40, 20, .18)); }
+.mail-date { font-family: 'Caveat', cursive; font-size: 1.45rem; line-height: 1; }
+.mail-lock { font-size: .82rem; color: var(--muted); margin-top: -6px; }
+.mail-new { position: absolute; top: -10px; right: 2px; background: var(--wax); color: #fff; font-size: .72rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; box-shadow: 0 4px 10px -4px rgba(163, 38, 42, .6); }
+.unlock { display: grid; gap: 14px; justify-items: center; max-width: 380px; width: 100%; margin: 0 auto; }
+.unlock .read-sub { margin: 0 0 4px; line-height: 1.5; }
+.unlock .date { text-align: center; }
+.unlock .warn { width: 100%; margin: 0; }
+.unlock-env .env { --w: 230px; margin-bottom: 14px; }
+.wide { width: 100%; }
+.hint.small { font-size: .82rem; margin: 6px 0 4px; }
+.hint a { color: var(--ink-ui); }
+#setupBox .btn, #sendBox .btn, #sentBox .wide { margin-top: 14px; }
+#sendBox .linklike { display: block; margin-top: 16px; }
+.foot-write { text-decoration: none; opacity: .45; margin-left: 6px; }
+.foot-write:hover { opacity: 1; }
+
 /* ---------- toast, footer ---------- */
 .toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 30px); opacity: 0; background: var(--ink-ui); color: var(--bg); padding: 11px 18px; border-radius: 999px; font-size: .93rem; transition: all .25s ease; pointer-events: none; z-index: 20; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }

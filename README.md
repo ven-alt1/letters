@@ -1,17 +1,18 @@
 # Letters for Zenter ✉️
 
-A small private site for writing letters to Zenter and sending them as a link.
+A small private mailbox of letters.
 
-- The whole letter (text, style, photos) is packed into the link itself, after the `#`. Nothing is uploaded or stored anywhere, so only someone with the link can read a letter.
-- Handwriting fonts, papers, inks, envelope and wax-seal colours, up to 3 photos
-- Optional "don't open until" date with a countdown on the envelope
-- Drafts save in the browser while you write
+- **Reading:** open the site, type the secret word once, and every letter is there as an envelope, newest first.
+- **Writing:** go to `#/write`, write the letter, choose the paper, ink and envelope, then tap **Put it in her mailbox**.
 
-## Run it on your computer
+## Privacy
 
-```bash
-python3 -m http.server 8000
-# open http://localhost:8000
-```
+Letters are encrypted in the browser (AES-256-GCM, key derived from the secret word with PBKDF2) before they are saved in `letters/`. The files in this repository are unreadable without the secret word. The word itself is never stored here.
 
-Links made on `localhost` only work on your computer. To send letters she can open, the site needs to be online (for example on GitHub Pages).
+## Writing from a new device
+
+The first time you send from a device, the site asks for:
+1. the same secret word, and
+2. a GitHub fine-grained token: github.com → Settings → Developer settings → Fine-grained tokens → Repository access: only **letters**, Permissions → **Contents: Read and write**.
+
+Both stay on that device only.

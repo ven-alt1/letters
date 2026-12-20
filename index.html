@@ -20,29 +20,12 @@
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c3.5 4.2 7 8.8 7 13.4A7 7 0 0 1 16 23.5a7 7 0 0 1-7-7.1C9 11.8 12.5 7.2 16 3Z" fill="currentColor"/><path d="M16 23.5V29" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="16" r="2.2" fill="var(--bg)"/></svg>
     <span>Letters for Zenter</span>
   </a>
-  <a class="bar-cta" href="#/write" id="barWrite">Write a letter</a>
 </header>
 
 <main>
-  <!-- HOME -->
+  <!-- HOME: her mailbox -->
   <section class="view" id="view-home">
-    <div class="hero">
-      <h1>Letters<br><em>for Zenter.</em></h1>
-      <p class="lede">Write it, seal it, and send her the link.</p>
-      <div class="hero-actions">
-        <a class="btn btn-ink" href="#/write">Write a letter</a>
-      </div>
-    </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="env env-demo" style="--env:#c9a57a;--seal:#a3262a">
-        <div class="env-back"></div>
-        <div class="env-letter"><span></span><span></span><span></span></div>
-        <div class="env-front"></div>
-        <div class="env-to">for Zenter</div>
-        <div class="env-flap"></div>
-        <div class="seal"><svg viewBox="0 0 100 100"><use href="#blob"/></svg><span class="seal-mark"><svg viewBox="0 0 24 24"><use href="#ico-heart"/></svg></span></div>
-      </div>
-    </div>
+    <div class="mail-wrap" id="mailWrap"></div>
   </section>
 
   <!-- COMPOSER -->
@@ -92,17 +75,34 @@
         </div>
 
         <div class="panel" data-panel="4" hidden>
-          <h2>Ready to send</h2>
-          <p class="hint">The whole letter lives inside this link. Send it only to her: anyone with the link can read it.</p>
-          <div class="linkbox"><input id="linkOut" readonly aria-label="Letter link"><button class="btn btn-ink btn-sm" id="copyBtn" type="button">Copy</button></div>
-          <p class="warn" id="linkWarn" hidden></p>
-          <div class="share">
-            <button class="btn btn-ghost" id="shareBtn" type="button">Share…</button>
-            <a class="btn btn-ghost" id="waBtn" target="_blank" rel="noopener">WhatsApp</a>
-            <a class="btn btn-ghost" id="mailBtn">Email</a>
+          <div id="setupBox" hidden>
+            <h2>Set up her mailbox</h2>
+            <p class="hint">One time only. Letters are encrypted with a secret word before they leave this page, so on GitHub they're unreadable without it.</p>
+            <label class="field"><span>Secret word</span><input id="secretIn" type="password" autocomplete="new-password" placeholder="Something only you two know"></label>
+            <p class="hint small">Tell her this word in person. She types it once on her phone.</p>
+            <label class="field"><span>GitHub token</span><input id="tokenIn" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+            <p class="hint small">Create one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a>: Repository access → only <b>letters</b>; Permissions → Contents → <b>Read and write</b>. It stays on this device only.</p>
+            <button class="btn btn-ink wide" id="connectBtn" type="button">Connect</button>
+            <p class="warn" id="setupErr" hidden></p>
           </div>
-          <a class="preview-link" id="previewBtn" target="_blank" rel="noopener">See what she'll see ↗</a>
-          <button class="linklike" id="newBtn" type="button">Start a new letter</button>
+          <div id="sendBox" hidden>
+            <h2>Ready to send</h2>
+            <p class="hint">It's encrypted with your secret word, then put in her mailbox.</p>
+            <button class="btn btn-ink wide" id="postBtn" type="button">Put it in her mailbox</button>
+            <p class="warn" id="postErr" hidden></p>
+            <button class="linklike" id="resetSetup" type="button">Mailbox settings</button>
+          </div>
+          <div id="sentBox" hidden>
+            <h2>Sent 💌</h2>
+            <p class="hint">It'll be in her mailbox in about a minute. You can also send her a link straight to this letter:</p>
+            <div class="linkbox"><input id="linkOut" readonly aria-label="Letter link"><button class="btn btn-ink btn-sm" id="copyBtn" type="button">Copy</button></div>
+            <div class="share">
+              <button class="btn btn-ghost" id="shareBtn" type="button">Share…</button>
+              <a class="btn btn-ghost" id="waBtn" target="_blank" rel="noopener">WhatsApp</a>
+            </div>
+            <a class="preview-link" id="previewBtn" target="_blank" rel="noopener">See what she'll see ↗</a>
+            <button class="btn btn-ghost wide" id="newBtn" type="button">Write another letter</button>
+          </div>
         </div>
 
         <div class="nav-btns">
@@ -129,7 +129,7 @@
   </section>
 </main>
 
-<footer class="foot"><span>for Zenter ♥</span></footer>
+<footer class="foot"><span>for Zenter ♥</span><a class="foot-write" href="#/write" aria-label="Write a letter">✎</a></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
