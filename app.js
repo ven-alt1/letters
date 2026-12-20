@@ -472,7 +472,7 @@
   function route() {
     clearInterval(timer);
     const h = location.hash;
-    const show = (id) => $$('.view').forEach((v) => (v.hidden = v.id !== id));
+    const show = (id) => { $$('.view').forEach((v) => (v.hidden = v.id !== id)); $('#writeCta').hidden = id === 'view-write'; };
     if (h.startsWith('#/l/')) { show('view-read'); showLinkLetter(h.slice(4)); }
     else if (h.startsWith('#/m/')) { show('view-read'); showMailboxLetter(decodeURIComponent(h.slice(4))); }
     else if (h.startsWith('#/write')) { show('view-write'); document.title = 'Write a letter · for Zenter'; loadIntoForm(); goStep(1); }

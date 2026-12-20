@@ -252,8 +252,11 @@ a { color: inherit; }
   .paper[data-paper="ruled"] { background-image: linear-gradient(90deg, transparent 28px, var(--margin) 28px, var(--margin) 29.5px, transparent 29.5px), repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--lh) - 1px), var(--rule) calc(var(--lh) - 1px), var(--rule) var(--lh)); background-position: 0 0, 0 calc(var(--lh) * 1.2 - 6px); }
   .polaroid { width: 130px; }
   .env { --w: 280px; }
-  .bar-cta { display: none; }
+  .bar { padding: 14px 14px; gap: 10px; }
+  .brand { font-size: 1.12rem; }
+  .bar-cta { font-size: .85rem; padding: 7px 12px; white-space: nowrap; }
 }
+.bar-cta[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media print {
   .bar, .foot, .read-actions, .read-title, .read-sub, .toast { display: none !important; }
