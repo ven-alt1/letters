@@ -82,7 +82,7 @@
             <label class="field"><span>Her 4-digit code</span><input id="secretIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••"></label>
             <p class="hint small">The same code she types to open her letters.</p>
             <label class="field"><span>GitHub token</span><input id="tokenIn" type="password" autocomplete="off" placeholder="github_pat_…"></label>
-            <p class="hint small">Create one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained tokens</a>: Repository access → only <b>letters</b>; Permissions → Contents → <b>Read and write</b>. It stays on this device only.</p>
+            <p class="hint small"><a href="https://github.com/settings/personal-access-tokens/new?name=Letters%20for%20Zenter&amp;description=Lets%20the%20letters%20site%20post%20letters&amp;target_name=ven-alt1&amp;expires_in=none&amp;contents=write" target="_blank" rel="noopener">Make one on GitHub</a> (already filled in). Under Repository access choose <b>Only select repositories → letters</b>, tap <b>Generate token</b>, copy it and paste it here. It stays on this device only.</p>
             <button class="btn btn-ink wide" id="connectBtn" type="button">Connect</button>
             <p class="warn" id="setupErr" hidden></p>
           </div>
