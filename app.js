@@ -31,7 +31,7 @@
   };
   const ENVS = { kraft: '#c9a57a', cream: '#efe4cf', blush: '#e6b3b0', sage: '#a7b99e', sky: '#a6c0d6', night: '#2d3753' };
   const SEALS = { red: '#a3262a', gold: '#b8892f', plum: '#6b2d5c', forest: '#2f5d46', navy: '#22325a', black: '#26262b' };
-  const EMBLEMS = ['heart', 'star', 'flower', 'moon', 'leaf', 'initial'];
+  const EMBLEMS = ['heart', 'star', 'flower', 'moon', 'leaf'];
   const TO = 'Zenter';
   const MAX_PHOTOS = 3, PHOTO_PX = 440, LONG_LINK = 12000;
 
@@ -39,6 +39,7 @@
   const blank = () => ({ to: TO, from: '', body: '', font: 'caveat', paper: 'ruled', ink: 'navy', env: 'kraft', seal: 'red', emblem: 'heart', openAt: '', photos: [] });
   let S = blank();
   try { const d = JSON.parse(localStorage.getItem('zenter-draft') || 'null'); if (d && typeof d === 'object') S = { ...S, ...d, to: TO }; } catch (_) {}
+  if (!EMBLEMS.includes(S.emblem)) S.emblem = 'heart';
   const save = () => { try { localStorage.setItem('zenter-draft', JSON.stringify(S)); } catch (_) { /* photos may exceed quota: keep text */ try { localStorage.setItem('zenter-draft', JSON.stringify({ ...S, photos: [] })); } catch (_) {} } };
 
   const $ = (s, r = document) => r.querySelector(s);
@@ -121,7 +122,7 @@
     p.append(el('p', { class: 'salut' }, s.to ? `Dear ${s.to},` : 'Hello,'));
     p.append(el('div', { class: 'body' }, s.body));
     if (s.photos.length) p.append(photosBlock(s.photos));
-    p.append(el('p', { class: 'sign' }, s.from ? `With love,\n${s.from}` : ''));
+    p.append(el('p', { class: 'sign' }, 'Yours'));
     return p;
   }
 
@@ -161,7 +162,6 @@
   function autosize() { bodyEl.style.height = 'auto'; bodyEl.style.height = bodyEl.scrollHeight + 'px'; }
   function syncPaper() {
     applyPaper(paperEl, S);
-    $('#sign').textContent = S.from.trim() ? `With love,\n${S.from.trim()}` : '';
     $('#count').textContent = S.body.length;
     const pin = $('#pinnedEdit'); pin.replaceChildren(...photosBlock(S.photos).children);
     renderThumbs();
@@ -192,7 +192,6 @@
   });
 
   bodyEl.addEventListener('input', () => { S.body = bodyEl.value; $('#count').textContent = S.body.length; autosize(); save(); });
-  $('#from').addEventListener('input', (e) => { S.from = e.target.value; markOn(); syncPaper(); save(); });
   $('#openAt').addEventListener('change', (e) => { S.openAt = e.target.value; save(); });
 
   function showEnvelopeStage() {
@@ -246,7 +245,7 @@
   });
 
   function loadIntoForm() {
-    bodyEl.value = S.body; $('#from').value = S.from; $('#openAt').value = S.openAt || '';
+    bodyEl.value = S.body; $('#openAt').value = S.openAt || '';
     markOn(); syncPaper();
   }
 
@@ -264,10 +263,9 @@
     }
     document.title = `A letter for ${L.to || TO}`;
     const title = el('h1', { class: 'read-title' }, L.to ? `${L.to}, you've got a letter` : "You've got a letter");
-    const sub = el('p', { class: 'read-sub' }, L.from ? `from ${L.from}` : 'Someone wrote you a letter');
     const env = envelope(L, { to: L.to ? `for ${L.to}` : '', interactive: true });
     const note = el('p', { class: 'read-sub' }, 'Tap the seal to open');
-    wrap.append(title, sub, env, note);
+    wrap.append(title, env, note);
 
     const locked = L.openAt && L.openAt > Date.now();
     if (locked) {
