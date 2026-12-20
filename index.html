@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inkwell · Write a letter, send it in a link</title>
+<meta name="description" content="Write a handwritten-style letter, add photos, seal it with wax and send it to someone as a link. No sign-up.">
+<meta property="og:title" content="You've got a letter ✉️">
+<meta property="og:description" content="Someone wrote you a letter. Tap to break the seal.">
+<meta name="theme-color" content="#f4ecdf">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Dancing+Script:wght@500&family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Homemade+Apple&family=Indie+Flower&family=Kalam&family=Outfit:wght@400;500;600&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#/" aria-label="Inkwell home">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c3.5 4.2 7 8.8 7 13.4A7 7 0 0 1 16 23.5a7 7 0 0 1-7-7.1C9 11.8 12.5 7.2 16 3Z" fill="currentColor"/><path d="M16 23.5V29" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="16" r="2.2" fill="var(--bg)"/></svg>
+    <span>Inkwell</span>
+  </a>
+  <a class="bar-cta" href="#/write" id="barWrite">Write a letter</a>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section class="view" id="view-home">
+    <div class="hero">
+      <p class="eyebrow">Letters, the slow way, sent the fast way</p>
+      <h1>Say it on paper.<br><em>Send it in a link.</em></h1>
+      <p class="lede">Write in your favourite handwriting, tuck in a few photos, seal it with wax, and send it to someone who matters. No sign-up, no app, nothing stored on a server.</p>
+      <div class="hero-actions">
+        <a class="btn btn-ink" href="#/write">Write a letter</a>
+        <button class="btn btn-ghost" id="sampleBtn" type="button">Open a sample</button>
+      </div>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="env env-demo" style="--env:#c9a57a;--seal:#a3262a">
+        <div class="env-back"></div>
+        <div class="env-letter"><span></span><span></span><span></span></div>
+        <div class="env-front"></div>
+        <div class="env-flap"></div>
+        <div class="seal"><svg viewBox="0 0 100 100"><use href="#blob"/></svg><span class="seal-mark"><svg viewBox="0 0 24 24"><use href="#ico-heart"/></svg></span></div>
+      </div>
+    </div>
+    <ol class="how">
+      <li><b>Write</b><span>Pick a handwriting, a paper and an ink colour.</span></li>
+      <li><b>Seal</b><span>Choose the envelope and a wax seal. Add up to 3 photos.</span></li>
+      <li><b>Send</b><span>Share the link on WhatsApp, Instagram, email or anywhere.</span></li>
+    </ol>
+  </section>
+
+  <!-- COMPOSER -->
+  <section class="view" id="view-write" hidden>
+    <nav class="steps" aria-label="Steps">
+      <button type="button" data-step="1" class="on"><i>1</i>Write</button>
+      <button type="button" data-step="2"><i>2</i>Style</button>
+      <button type="button" data-step="3"><i>3</i>Seal</button>
+      <button type="button" data-step="4"><i>4</i>Send</button>
+    </nav>
+
+    <div class="studio">
+      <!-- tools column -->
+      <aside class="tools">
+        <div class="panel" data-panel="1">
+          <h2>Write your letter</h2>
+          <p class="hint">Start from scratch or borrow an opening.</p>
+          <div class="chips" id="templates"></div>
+          <label class="field"><span>To</span><input id="to" maxlength="60" placeholder="Their name" autocomplete="off"></label>
+          <label class="field"><span>From</span><input id="from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
+          <p class="count"><span id="count">0</span> / 4000</p>
+        </div>
+
+        <div class="panel" data-panel="2" hidden>
+          <h2>Make it yours</h2>
+          <div class="group"><h3>Handwriting</h3><div class="opts fonts" id="fonts"></div></div>
+          <div class="group"><h3>Paper</h3><div class="opts swatches" id="papers"></div></div>
+          <div class="group"><h3>Ink</h3><div class="opts dots" id="inks"></div></div>
+          <div class="group">
+            <h3>Photos <small>(up to 3)</small></h3>
+            <label class="drop" id="drop">
+              <input type="file" id="photoInput" accept="image/*" multiple hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-2h6l2 2h3v12H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+              <span>Add photos</span>
+            </label>
+            <div class="thumbs" id="thumbs"></div>
+          </div>
+        </div>
+
+        <div class="panel" data-panel="3" hidden>
+          <h2>Seal the envelope</h2>
+          <div class="group"><h3>Envelope</h3><div class="opts dots big" id="envs"></div></div>
+          <div class="group"><h3>Wax</h3><div class="opts dots big" id="seals"></div></div>
+          <div class="group"><h3>Stamp on the seal</h3><div class="opts emblems" id="emblems"></div></div>
+          <div class="group">
+            <h3>Don't open until <small>(optional)</small></h3>
+            <input type="datetime-local" id="openAt" class="date">
+            <p class="hint">They'll see a countdown on the envelope until then.</p>
+          </div>
+        </div>
+
+        <div class="panel" data-panel="4" hidden>
+          <h2>Ready to send</h2>
+          <p class="hint">Your letter lives entirely inside this link, so anyone who has it can read it.</p>
+          <div class="linkbox"><input id="linkOut" readonly aria-label="Letter link"><button class="btn btn-ink btn-sm" id="copyBtn" type="button">Copy</button></div>
+          <p class="warn" id="linkWarn" hidden></p>
+          <div class="share">
+            <button class="btn btn-ghost" id="shareBtn" type="button">Share…</button>
+            <a class="btn btn-ghost" id="waBtn" target="_blank" rel="noopener">WhatsApp</a>
+            <a class="btn btn-ghost" id="mailBtn">Email</a>
+          </div>
+          <a class="preview-link" id="previewBtn" target="_blank" rel="noopener">See what they'll see ↗</a>
+          <button class="linklike" id="newBtn" type="button">Start a new letter</button>
+        </div>
+
+        <div class="nav-btns">
+          <button class="btn btn-ghost" id="backBtn" type="button">Back</button>
+          <button class="btn btn-ink" id="nextBtn" type="button">Next</button>
+        </div>
+      </aside>
+
+      <!-- stage -->
+      <div class="stage" id="stage">
+        <article class="paper" id="paper">
+          <p class="salut" id="salut">Dear …,</p>
+          <textarea id="body" maxlength="4000" placeholder="Write something they'll keep…" spellcheck="true"></textarea>
+          <div class="pinned" id="pinnedEdit"></div>
+          <p class="sign" id="sign"></p>
+        </article>
+        <div class="env-stage" id="envStage" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- READER -->
+  <section class="view" id="view-read" hidden>
+    <div class="read-wrap" id="readWrap"></div>
+  </section>
+</main>
+
+<footer class="foot"><span>Made with Inkwell</span><span>·</span><span>Letters are never stored on a server.</span></footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- shared SVG symbols -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="blob" viewBox="0 0 100 100"><path d="M50 4c7 0 9 6 15 8s12-1 16 4 1 11 4 16 9 8 9 15-6 9-8 15 1 12-4 16-11 1-16 4-8 9-15 9-9-6-15-8-12 1-16-4-1-11-4-16-9-8-9-15 6-9 8-15-1-12 4-16 11-1 16-4 8-9 15-9Z"/></symbol>
+  <symbol id="ico-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></symbol>
+  <symbol id="ico-star" viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6-4.5-4.2 6.1-.7Z"/></symbol>
+  <symbol id="ico-flower" viewBox="0 0 24 24"><path d="M12 9.2a3 3 0 1 1 0-6 3 3 0 0 1 0 6Zm0 11.6a3 3 0 1 1 0-6 3 3 0 0 1 0 6ZM9.2 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm11.6 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/><circle cx="12" cy="12" r="2.2"/></symbol>
+  <symbol id="ico-moon" viewBox="0 0 24 24"><path d="M15.5 3.5A8.5 8.5 0 1 0 20.5 17 7 7 0 0 1 15.5 3.5Z"/></symbol>
+  <symbol id="ico-leaf" viewBox="0 0 24 24"><path d="M5 19C5 10 10 5 20 4c-1 10-6 15-15 15Zm0 0 8-8" /></symbol>
+</svg>
+
+<script src="app.js"></script>
+</body>
+</html>
