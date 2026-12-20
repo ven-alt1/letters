@@ -1,4 +1,4 @@
-/* Inkwell: write a letter, seal it, send it as a link.
+/* Letters for Zenter: write a letter, seal it, send it as a link.
    The whole letter (text, style, photos) is compressed into the URL hash, so it is never sent to or stored on a server. */
 (() => {
   'use strict';
@@ -32,22 +32,14 @@
   const ENVS = { kraft: '#c9a57a', cream: '#efe4cf', blush: '#e6b3b0', sage: '#a7b99e', sky: '#a6c0d6', night: '#2d3753' };
   const SEALS = { red: '#a3262a', gold: '#b8892f', plum: '#6b2d5c', forest: '#2f5d46', navy: '#22325a', black: '#26262b' };
   const EMBLEMS = ['heart', 'star', 'flower', 'moon', 'leaf', 'initial'];
-  const TEMPLATES = {
-    'Blank': '',
-    'Love': "I've been trying to work out when exactly it happened, the moment you stopped being someone I knew and became someone I couldn't imagine not knowing. I don't think there was one moment. I think it was a hundred small ones.\n\nThank you for every one of them.",
-    'Thank you': "I don't say this enough, so I'm writing it down where it can't get lost: thank you.\n\nFor showing up, for listening, for the things you did that you probably don't even remember. I remember them.",
-    'Sorry': "I've started this letter more times than I can count, so I'll just say it plainly. I'm sorry.\n\nI was wrong, and you deserved better from me. I'm not asking you to forget it. I just wanted you to know I see it, and I'm trying.",
-    'Birthday': "Happy birthday!\n\nAnother year of you being exactly the kind of person the world needs more of. I hope today is loud and warm and full of cake, and that this year is kind to you.",
-    'Miss you': "It's quiet here without you. I keep saving up little things to tell you, and the list is getting long.\n\nCome back soon, or at least write back.",
-    'Just because': "No reason. No occasion. I was just thinking about you and wanted you to have something real to hold onto.",
-  };
+  const TO = 'Zenter';
   const MAX_PHOTOS = 3, PHOTO_PX = 440, LONG_LINK = 12000;
 
   // ---------- state ----------
-  const blank = () => ({ to: '', from: '', body: '', font: 'caveat', paper: 'ruled', ink: 'navy', env: 'kraft', seal: 'red', emblem: 'heart', openAt: '', photos: [] });
+  const blank = () => ({ to: TO, from: '', body: '', font: 'caveat', paper: 'ruled', ink: 'navy', env: 'kraft', seal: 'red', emblem: 'heart', openAt: '', photos: [] });
   let S = blank();
-  try { const d = JSON.parse(localStorage.getItem('inkwell-draft') || 'null'); if (d && typeof d === 'object') S = { ...S, ...d }; } catch (_) {}
-  const save = () => { try { localStorage.setItem('inkwell-draft', JSON.stringify(S)); } catch (_) { /* photos may exceed quota: keep text */ try { localStorage.setItem('inkwell-draft', JSON.stringify({ ...S, photos: [] })); } catch (_) {} } };
+  try { const d = JSON.parse(localStorage.getItem('zenter-draft') || 'null'); if (d && typeof d === 'object') S = { ...S, ...d, to: TO }; } catch (_) {}
+  const save = () => { try { localStorage.setItem('zenter-draft', JSON.stringify(S)); } catch (_) { /* photos may exceed quota: keep text */ try { localStorage.setItem('zenter-draft', JSON.stringify({ ...S, photos: [] })); } catch (_) {} } };
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -138,12 +130,6 @@
   const bodyEl = $('#body'), paperEl = $('#paper');
 
   function buildOptions() {
-    const tpl = $('#templates');
-    Object.keys(TEMPLATES).forEach((name) => tpl.append(el('button', { type: 'button', onclick: () => {
-      if (S.body.trim() && !confirm('Replace what you have written with this template?')) return;
-      S.body = TEMPLATES[name]; bodyEl.value = S.body; syncPaper(); save(); bodyEl.focus();
-    } }, name)));
-
     const fonts = $('#fonts');
     Object.entries(FONTS).forEach(([id, f]) => fonts.append(el('button', { type: 'button', 'data-v': id, style: `font-family:${f.css};font-size:${1.35 * f.k}rem`, onclick: () => set('font', id) }, f.name)));
     const papers = $('#papers');
@@ -175,7 +161,6 @@
   function autosize() { bodyEl.style.height = 'auto'; bodyEl.style.height = bodyEl.scrollHeight + 'px'; }
   function syncPaper() {
     applyPaper(paperEl, S);
-    $('#salut').textContent = S.to.trim() ? `Dear ${S.to.trim()},` : 'Dear …,';
     $('#sign').textContent = S.from.trim() ? `With love,\n${S.from.trim()}` : '';
     $('#count').textContent = S.body.length;
     const pin = $('#pinnedEdit'); pin.replaceChildren(...photosBlock(S.photos).children);
@@ -207,7 +192,6 @@
   });
 
   bodyEl.addEventListener('input', () => { S.body = bodyEl.value; $('#count').textContent = S.body.length; autosize(); save(); });
-  $('#to').addEventListener('input', (e) => { S.to = e.target.value; syncPaper(); save(); });
   $('#from').addEventListener('input', (e) => { S.from = e.target.value; markOn(); syncPaper(); save(); });
   $('#openAt').addEventListener('change', (e) => { S.openAt = e.target.value; save(); });
 
@@ -240,9 +224,9 @@
     lastLink = `${baseUrl()}#/l/${data}`;
     $('#linkOut').value = lastLink;
     const who = S.from.trim() || 'Someone';
-    const text = `${who} sent you a letter ✉️ Tap to open it:`;
+    const text = `Zenter, you've got a letter ✉️`;
     $('#waBtn').href = 'https://wa.me/?text=' + encodeURIComponent(`${text} ${lastLink}`);
-    $('#mailBtn').href = `mailto:?subject=${encodeURIComponent('A letter for you')}&body=${encodeURIComponent(`${text}\n\n${lastLink}`)}`;
+    $('#mailBtn').href = `mailto:?subject=${encodeURIComponent('A letter for you ✉️')}&body=${encodeURIComponent(`${text}\n\n${lastLink}`)}`;
     $('#previewBtn').href = lastLink;
     $('#shareBtn').hidden = !navigator.share;
     const w = $('#linkWarn');
@@ -254,15 +238,15 @@
     catch (_) { $('#linkOut').select(); document.execCommand('copy'); toast('Link copied'); }
   });
   $('#shareBtn').addEventListener('click', async () => {
-    try { await navigator.share({ title: 'A letter for you', text: `${S.from.trim() || 'Someone'} sent you a letter ✉️`, url: lastLink }); } catch (_) {}
+    try { await navigator.share({ title: 'A letter for Zenter', text: `Zenter, you've got a letter ✉️`, url: lastLink }); } catch (_) {}
   });
   $('#newBtn').addEventListener('click', () => {
-    if (!confirm('Start a new, blank letter? This one stays in your sent link.')) return;
-    S = blank(); loadIntoForm(); save(); goStep(1);
+    if (!confirm('Start a new letter? The one you sent stays in its link.')) return;
+    S = { ...blank(), from: S.from }; loadIntoForm(); save(); goStep(1);
   });
 
   function loadIntoForm() {
-    bodyEl.value = S.body; $('#to').value = S.to; $('#from').value = S.from; $('#openAt').value = S.openAt || '';
+    bodyEl.value = S.body; $('#from').value = S.from; $('#openAt').value = S.openAt || '';
     markOn(); syncPaper();
   }
 
@@ -274,11 +258,11 @@
     try { L = fromWire(await unpack(data)); }
     catch (_) {
       wrap.append(el('div', { class: 'err' }, el('h1', { class: 'read-title' }, 'This letter got lost in the post'),
-        el('p', { class: 'read-sub' }, 'The link seems to be incomplete. Ask the sender to copy it again: some apps cut long links.'),
-        el('a', { class: 'btn btn-ink', href: '#/write' }, 'Write your own letter')));
+        el('p', { class: 'read-sub' }, 'The link seems to be incomplete. Some apps cut long links, so it may need to be sent again.'),
+        null));
       return;
     }
-    document.title = L.to ? `A letter for ${L.to} · Inkwell` : 'A letter for you · Inkwell';
+    document.title = `A letter for ${L.to || TO}`;
     const title = el('h1', { class: 'read-title' }, L.to ? `${L.to}, you've got a letter` : "You've got a letter");
     const sub = el('p', { class: 'read-sub' }, L.from ? `from ${L.from}` : 'Someone wrote you a letter');
     const env = envelope(L, { to: L.to ? `for ${L.to}` : '', interactive: true });
@@ -307,7 +291,6 @@
       setTimeout(() => {
         env.remove(); note.remove(); wrap.classList.remove('opening');
         const actions = el('div', { class: 'read-actions' },
-          el('a', { class: 'btn btn-ink', href: '#/write', onclick: () => { S = { ...blank(), to: L.from, from: L.to }; save(); } }, L.from ? `Write back to ${L.from}` : 'Write back'),
           el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => window.print() }, 'Print / save as PDF'));
         wrap.append(letterView(L), actions);
       }, 1500);
@@ -316,22 +299,16 @@
     env.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
   }
 
-  // ---------- sample ----------
-  $('#sampleBtn').addEventListener('click', async () => {
-    const sample = { ...blank(), to: 'Maya', from: 'Leo', font: 'caveat', paper: 'ruled', ink: 'navy', env: 'blush', seal: 'red', emblem: 'heart',
-      body: "Do you remember the night the power went out and we played cards by candlelight until the sun came up? I think about it more than you'd guess.\n\nI'm terrible at saying things out loud, so I'm writing them down instead: you make ordinary days feel like that night. Thank you for being you." };
-    location.hash = '#/l/' + await pack(toWire(sample));
-  });
-
   // ---------- routing ----------
   function route() {
     clearInterval(timer);
     const h = location.hash;
     const show = (id) => $$('.view').forEach((v) => (v.hidden = v.id !== id));
-    $('#barWrite').hidden = h.startsWith('#/write');
+    $('#barWrite').hidden = h.startsWith('#/write') || h.startsWith('#/l/');
+    document.querySelector('.bar .brand').style.pointerEvents = h.startsWith('#/l/') ? 'none' : '';
     if (h.startsWith('#/l/')) { show('view-read'); showLetter(h.slice(4)); }
-    else if (h.startsWith('#/write')) { show('view-write'); document.title = 'Write a letter · Inkwell'; loadIntoForm(); goStep(1); }
-    else { show('view-home'); document.title = 'Inkwell · Write a letter, send it in a link'; }
+    else if (h.startsWith('#/write')) { show('view-write'); document.title = 'Write a letter · for Zenter'; loadIntoForm(); goStep(1); }
+    else { show('view-home'); document.title = 'Letters for Zenter'; }
     window.scrollTo(0, 0);
   }
 

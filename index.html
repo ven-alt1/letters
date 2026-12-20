@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Inkwell · Write a letter, send it in a link</title>
-<meta name="description" content="Write a handwritten-style letter, add photos, seal it with wax and send it to someone as a link. No sign-up.">
-<meta property="og:title" content="You've got a letter ✉️">
-<meta property="og:description" content="Someone wrote you a letter. Tap to break the seal.">
+<title>Letters for Zenter</title>
+<meta name="robots" content="noindex, nofollow">
+<meta property="og:title" content="Zenter, you've got a letter ✉️">
+<meta property="og:description" content="Tap to break the seal.">
 <meta name="theme-color" content="#f4ecdf">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,9 +16,9 @@
 </head>
 <body>
 <header class="bar">
-  <a class="brand" href="#/" aria-label="Inkwell home">
+  <a class="brand" href="#/" aria-label="Home">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3c3.5 4.2 7 8.8 7 13.4A7 7 0 0 1 16 23.5a7 7 0 0 1-7-7.1C9 11.8 12.5 7.2 16 3Z" fill="currentColor"/><path d="M16 23.5V29" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="16" cy="16" r="2.2" fill="var(--bg)"/></svg>
-    <span>Inkwell</span>
+    <span>Letters for Zenter</span>
   </a>
   <a class="bar-cta" href="#/write" id="barWrite">Write a letter</a>
 </header>
@@ -27,12 +27,10 @@
   <!-- HOME -->
   <section class="view" id="view-home">
     <div class="hero">
-      <p class="eyebrow">Letters, the slow way, sent the fast way</p>
-      <h1>Say it on paper.<br><em>Send it in a link.</em></h1>
-      <p class="lede">Write in your favourite handwriting, tuck in a few photos, seal it with wax, and send it to someone who matters. No sign-up, no app, nothing stored on a server.</p>
+      <h1>Letters<br><em>for Zenter.</em></h1>
+      <p class="lede">Write it, seal it, and send her the link.</p>
       <div class="hero-actions">
         <a class="btn btn-ink" href="#/write">Write a letter</a>
-        <button class="btn btn-ghost" id="sampleBtn" type="button">Open a sample</button>
       </div>
     </div>
     <div class="hero-art" aria-hidden="true">
@@ -40,15 +38,11 @@
         <div class="env-back"></div>
         <div class="env-letter"><span></span><span></span><span></span></div>
         <div class="env-front"></div>
+        <div class="env-to">for Zenter</div>
         <div class="env-flap"></div>
         <div class="seal"><svg viewBox="0 0 100 100"><use href="#blob"/></svg><span class="seal-mark"><svg viewBox="0 0 24 24"><use href="#ico-heart"/></svg></span></div>
       </div>
     </div>
-    <ol class="how">
-      <li><b>Write</b><span>Pick a handwriting, a paper and an ink colour.</span></li>
-      <li><b>Seal</b><span>Choose the envelope and a wax seal. Add up to 3 photos.</span></li>
-      <li><b>Send</b><span>Share the link on WhatsApp, Instagram, email or anywhere.</span></li>
-    </ol>
   </section>
 
   <!-- COMPOSER -->
@@ -64,11 +58,9 @@
       <!-- tools column -->
       <aside class="tools">
         <div class="panel" data-panel="1">
-          <h2>Write your letter</h2>
-          <p class="hint">Start from scratch or borrow an opening.</p>
-          <div class="chips" id="templates"></div>
-          <label class="field"><span>To</span><input id="to" maxlength="60" placeholder="Their name" autocomplete="off"></label>
-          <label class="field"><span>From</span><input id="from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
+          <h2>Dear Zenter…</h2>
+          <p class="hint">Write on the paper. It saves as you go.</p>
+          <label class="field"><span>Signed</span><input id="from" maxlength="60" placeholder="Your name" autocomplete="off"></label>
           <p class="count"><span id="count">0</span> / 4000</p>
         </div>
 
@@ -96,13 +88,13 @@
           <div class="group">
             <h3>Don't open until <small>(optional)</small></h3>
             <input type="datetime-local" id="openAt" class="date">
-            <p class="hint">They'll see a countdown on the envelope until then.</p>
+            <p class="hint">She'll see a countdown on the envelope until then.</p>
           </div>
         </div>
 
         <div class="panel" data-panel="4" hidden>
           <h2>Ready to send</h2>
-          <p class="hint">Your letter lives entirely inside this link, so anyone who has it can read it.</p>
+          <p class="hint">The whole letter lives inside this link. Send it only to her: anyone with the link can read it.</p>
           <div class="linkbox"><input id="linkOut" readonly aria-label="Letter link"><button class="btn btn-ink btn-sm" id="copyBtn" type="button">Copy</button></div>
           <p class="warn" id="linkWarn" hidden></p>
           <div class="share">
@@ -110,7 +102,7 @@
             <a class="btn btn-ghost" id="waBtn" target="_blank" rel="noopener">WhatsApp</a>
             <a class="btn btn-ghost" id="mailBtn">Email</a>
           </div>
-          <a class="preview-link" id="previewBtn" target="_blank" rel="noopener">See what they'll see ↗</a>
+          <a class="preview-link" id="previewBtn" target="_blank" rel="noopener">See what she'll see ↗</a>
           <button class="linklike" id="newBtn" type="button">Start a new letter</button>
         </div>
 
@@ -123,8 +115,8 @@
       <!-- stage -->
       <div class="stage" id="stage">
         <article class="paper" id="paper">
-          <p class="salut" id="salut">Dear …,</p>
-          <textarea id="body" maxlength="4000" placeholder="Write something they'll keep…" spellcheck="true"></textarea>
+          <p class="salut" id="salut">Dear Zenter,</p>
+          <textarea id="body" maxlength="4000" placeholder="Write something she'll keep…" spellcheck="true"></textarea>
           <div class="pinned" id="pinnedEdit"></div>
           <p class="sign" id="sign"></p>
         </article>
@@ -139,7 +131,7 @@
   </section>
 </main>
 
-<footer class="foot"><span>Made with Inkwell</span><span>·</span><span>Letters are never stored on a server.</span></footer>
+<footer class="foot"><span>for Zenter ♥</span></footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 

@@ -1,30 +1,17 @@
-# Inkwell ✉️
+# Letters for Zenter ✉️
 
-Write a letter in a handwriting font, add photos, seal it with wax, and send it to someone as a link.
+A small private site for writing letters to Zenter and sending them as a link.
 
-- **No server, no database, no sign-up.** The whole letter (text, style, photos) is compressed into the link itself (after the `#`), so it's never uploaded anywhere. Anyone who has the link can read it.
-- 6 handwriting fonts, 6 papers, 6 inks, envelope + wax seal colours, a stamp on the seal
-- Up to 3 photos (shrunk automatically so the link stays shareable)
-- Optional "don't open until" date with a live countdown on the envelope
-- Opening animation, "write back" button, print / save as PDF
-- Drafts autosave in your browser
+- The whole letter (text, style, photos) is packed into the link itself, after the `#`. Nothing is uploaded or stored anywhere, so only someone with the link can read a letter.
+- Handwriting fonts, papers, inks, envelope and wax-seal colours, up to 3 photos
+- Optional "don't open until" date with a countdown on the envelope
+- Drafts save in the browser while you write
 
-## Run it locally
+## Run it on your computer
 
 ```bash
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-## Put it online with GitHub Pages (free)
-
-1. Push this folder to a GitHub repository.
-2. On GitHub: **Settings → Pages → Build and deployment → Source: Deploy from a branch**, pick `main` and `/ (root)`, then **Save**.
-3. After a minute your site is live at `https://<your-username>.github.io/<repo-name>/`.
-
-It's plain HTML/CSS/JS, so there's no build step.
-
-## Good to know
-
-- Letters with photos make long links. They work in browsers and WhatsApp, but some apps and email clients cut very long links. Text-only letters are short.
-- The "don't open until" lock is for fun, not security: the letter is inside the link.
+Links made on `localhost` only work on your computer. To send letters she can open, the site needs to be online (for example on GitHub Pages).
